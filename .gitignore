@@ -19,3 +19,6 @@ appsettings.Development.json
 # Gemini CLI
 .gemini/
 gha-creds-*.json
+
+# Derlenmis frontend ciktilari
+**/wwwroot/assets/
