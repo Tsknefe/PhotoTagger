@@ -1,0 +1,111 @@
+﻿/* Arkaplan gradyan */
+.landing {
+    min-height: 100vh;
+    background: linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55)), url('/Images/anasayfa.png') center/cover no-repeat;
+    color: #f4f4f4;
+}
+
+/* Üst menü */
+.nav {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.logo {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    background: #2563eb;
+    color: #fff;
+    font-weight: 700;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(37,99,235,.3);
+}
+
+.title {
+    font-weight: 700;
+    letter-spacing: .2px
+}
+
+/* Hero */
+.hero {
+    display: grid;
+    place-items: center;
+    padding: 60px 16px 40px;
+}
+
+.hero-content {
+    max-width: 900px;
+    text-align: center;
+}
+
+.hero h1 {
+    font-size: clamp(28px,5vw,52px);
+    margin: 0 0 10px 0;
+    font-weight: 800;
+}
+
+    .hero h1 span {
+        color: #ffd369;
+    }
+
+.hero p {
+    color: #d5d5e0;
+    font-size: 1.1rem;
+    margin: 0 auto 18px;
+    max-width: 680px;
+}
+
+.cta {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 8px;
+}
+
+/* Butonlar */
+.btn {
+    border: none;
+    padding: 12px 18px;
+    border-radius: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+}
+
+    .btn.primary {
+        color: #fff;
+        background: linear-gradient(45deg,#6366f1,#2563eb);
+    }
+
+    .btn.ghost {
+        color: #e6e6f0;
+        border: 1px solid #4b4b67;
+        background: transparent;
+    }
+
+    .btn:hover {
+        opacity: .9;
+    }
+
+/* Footer */
+.foot {
+    max-width: 1160px;
+    margin: 40px auto 0;
+    padding: 16px;
+    opacity: .75;
+    text-align: center;
+    border-top: 1px solid #3d3d55;
+}

@@ -1,0 +1,21 @@
+﻿# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.tmp
+
+# Frontend (Node / Vite)
+node_modules/
+**/ClientApp/dist/
+
+# Yerel yuklemeler ve hassas ayarlar
+**/wwwroot/uploads/*
+.env
+.env.*
+appsettings.Development.json
+
+# Gemini CLI
+.gemini/
+gha-creds-*.json
