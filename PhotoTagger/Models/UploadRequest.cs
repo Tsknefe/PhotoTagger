@@ -1,7 +1,6 @@
-﻿namespace PhotoTagger.Models
+namespace PhotoTagger.Models;
+
+public class UploadRequest
 {
-    public class UploadRequest
-    {
-        public IFormFile File { get; set; }
-    }
+    public IFormFile? File { get; set; }
 }

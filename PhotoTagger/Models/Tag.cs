@@ -1,16 +1,15 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
-namespace PhotoTagger.Models
+namespace PhotoTagger.Models;
+
+public class Tag
 {
-    public class tag
-    {
-        [Key]
-        public int Id { get; set; }
+    [Key]
+    public int Id { get; set; }
 
-        [Required]
-        [MaxLength(100)]
-        public string Name { get; set; } = string.Empty;
+    [Required]
+    [MaxLength(100)]
+    public string Name { get; set; } = string.Empty;
 
-        public ICollection<PhotoTag> PhotoTags { get; set; } = new List<PhotoTag>();
-    }
+    public ICollection<PhotoTag> PhotoTags { get; set; } = new List<PhotoTag>();
 }
