@@ -1,0 +1,50 @@
+name: CI - Build & Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend (.NET 8 Build & Test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore PhotoTagger.sln
+
+      - name: Build
+        run: dotnet build PhotoTagger.sln --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test PhotoTagger.sln --no-build --configuration Release --verbosity normal
+
+  frontend:
+    name: Frontend (Vite Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: PhotoTagger/ClientApp
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: PhotoTagger/ClientApp/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
