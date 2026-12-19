@@ -1,9 +1,9 @@
-using Azure.AI.Vision.ImageAnalysis;
 using Microsoft.EntityFrameworkCore;
 using PhotoTagger.Data;
 using PhotoTagger.DTOs;
 using PhotoTagger.Models;
 using PhotoTagger.Services.Storage;
+using PhotoTagger.Services.Taggers;
 
 namespace PhotoTagger.Services.Photos;
 
@@ -11,13 +11,13 @@ public class PhotoService : IPhotoService
 {
     private readonly AppDbContext _db;
     private readonly IStorageService _storage;
-    private readonly ImageAnalysisClient _vision;
+    private readonly ITagger _tagger;
 
-    public PhotoService(AppDbContext db, IStorageService storage, ImageAnalysisClient vision)
+    public PhotoService(AppDbContext db, IStorageService storage, ITagger tagger)
     {
         _db = db;
         _storage = storage;
-        _vision = vision;
+        _tagger = tagger;
     }
 
     public async Task<ServiceResult<PhotoUploadResultDto>> UploadAsync(IFormFile? file, CancellationToken ct = default)
@@ -33,13 +33,7 @@ public class PhotoService : IPhotoService
             List<string> tagNames;
             using (var readStream = _storage.OpenRead(safeName))
             {
-                var imageData = BinaryData.FromStream(readStream);
-                var resp = await _vision.AnalyzeAsync(imageData, VisualFeatures.Tags, cancellationToken: ct);
-                tagNames = (resp.Value.Tags?.Values ?? Array.Empty<DetectedTag>())
-                    .Where(t => t.Confidence >= 0.70)
-                    .Select(t => t.Name)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
+                tagNames = (await _tagger.GetTagsAsync(readStream, ct)).ToList();
             }
 
             var photoEntity = new photo
@@ -105,9 +99,7 @@ public class PhotoService : IPhotoService
 
     public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
     {
-        var photoEntity = await _db.Photos
-            .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == id, ct);
+        var photoEntity = await _db.Photos.FirstOrDefaultAsync(p => p.Id == id, ct);
 
         if (photoEntity is null)
             return false;
@@ -116,7 +108,7 @@ public class PhotoService : IPhotoService
         if (links.Count > 0)
             _db.PhotoTags.RemoveRange(links);
 
-        _db.Photos.Remove(new photo { Id = id });
+        _db.Photos.Remove(photoEntity);
         await _db.SaveChangesAsync(ct);
 
         _storage.Delete(photoEntity.FilePath);

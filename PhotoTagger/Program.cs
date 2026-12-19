@@ -8,6 +8,7 @@ using PhotoTagger.Data;
 using PhotoTagger.Middleware;
 using PhotoTagger.Services.Photos;
 using PhotoTagger.Services.Storage;
+using PhotoTagger.Services.Taggers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,6 +27,7 @@ builder.Services.AddSingleton(sp =>
 
 // Uygulama servisleri
 builder.Services.AddSingleton<IStorageService, LocalStorageService>();
+builder.Services.AddSingleton<ITagger, AzureVisionTagger>();
 builder.Services.AddScoped<IPhotoService, PhotoService>();
 
 // Global hata yönetimi (RFC 7807 ProblemDetails)

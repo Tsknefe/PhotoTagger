@@ -1,8 +1,6 @@
-﻿namespace PhotoTagger.Services.Taggers
-{
-    public interface Itagger
-    {
-        Task<IReadOnlyList<string>> GetTagsAsync(string localFilePath, CancellationToken ct = default);
+namespace PhotoTagger.Services.Taggers;
 
-    }
+public interface ITagger
+{
+    Task<IReadOnlyList<string>> GetTagsAsync(Stream imageStream, CancellationToken ct = default);
 }
