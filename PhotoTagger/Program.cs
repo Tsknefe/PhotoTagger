@@ -1,9 +1,14 @@
-using Microsoft.EntityFrameworkCore;
-using PhotoTagger.Data;
-using Microsoft.OpenApi.Models;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Azure;
 using Azure.AI.Vision.ImageAnalysis;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
+using PhotoTagger.Data;
+using PhotoTagger.Middleware;
+using PhotoTagger.Services.Photos;
+using PhotoTagger.Services.Storage;
+using PhotoTagger.Services.Taggers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,12 +20,36 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddSingleton(sp =>
 {
     var cfg = sp.GetRequiredService<IConfiguration>();
-    var endpoint = cfg["Vision:Endpoint"];
-    var key = cfg["Vision:Key"];
+    var endpoint = cfg["Vision:Endpoint"] ?? throw new InvalidOperationException("Vision:Endpoint tanÄ±mlÄ± deÄŸil.");
+    var key = cfg["Vision:Key"] ?? throw new InvalidOperationException("Vision:Key tanÄ±mlÄ± deÄŸil.");
     return new ImageAnalysisClient(new Uri(endpoint), new AzureKeyCredential(key));
 });
 
-// Controllers (JSON döngüleri vs.)
+// Uygulama servisleri
+builder.Services.AddSingleton<IStorageService, LocalStorageService>();
+builder.Services.AddSingleton<ITagger, AzureVisionTagger>();
+builder.Services.AddScoped<IPhotoService, PhotoService>();
+
+// Global hata yÃ¶netimi (RFC 7807 ProblemDetails)
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+// Rate Limiting (Azure Vision maliyet korumasÄ±)
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("upload-policy", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
+// Controllers
 builder.Services.AddControllers()
     .AddJsonOptions(o =>
     {
@@ -28,18 +57,17 @@ builder.Services.AddControllers()
         o.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
     });
 
-// Swagger + IFormFile binary map
+// Swagger
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(c =>//özelleþtirilmiþ
+builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "PhotoTagger API", Version = "v1" });
-
-    // IFormFile'ý binary olarak tanýt
     c.MapType<IFormFile>(() => new OpenApiSchema { Type = "string", Format = "binary" });
 });
 
-
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
@@ -47,26 +75,15 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseExceptionHandler(errorApp =>
-{
-    errorApp.Run(async context =>
-    {
-        var feature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>();
-        context.Response.StatusCode = 500;
-        context.Response.ContentType = "application/json";
-        await context.Response.WriteAsJsonAsync(new { error = feature?.Error.Message });
-    });
-});
-
-// app.UseHttpsRedirection();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
+
 if (!app.Environment.IsDevelopment())
 {
     app.MapFallbackToFile("/index.html");
-
 }
 
 app.Run();

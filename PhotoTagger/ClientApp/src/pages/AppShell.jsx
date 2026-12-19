@@ -1,4 +1,4 @@
-﻿import Upload from "../components/Upload";
+import Upload from "../components/Upload";
 import Gallery from "../components/Gallery";
 
 export default function AppShell() {
@@ -11,10 +11,7 @@ export default function AppShell() {
                 </div>
             </div>
 
-            {/* Yükleme kutusu */}
-            <Upload onUploaded={() => { /* Gallery kendi içinde yenilenecekse boş bırak */ }} />
-
-            {/* Galeri */}
+            <Upload />
             <Gallery />
         </div>
     );

@@ -1,73 +1,62 @@
-﻿import { useEffect, useMemo, useState } from "react";
-import { searchPhotos as apiSearch, deletePhoto } from "../api";
-import Upload from "./Upload";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { searchPhotos, deletePhoto } from "../api";
 
 const PAGE_SIZE = 12;
 
-// // Fallback: api/search fonksiyonun yoksa bunu aç
-// async function apiSearch(q = "") {
-//   const url = q ? `/api/Photos/search?q=${encodeURIComponent(q)}` : "/api/Photos/search";
-//   const res = await fetch(url);
-//   if (!res.ok) throw new Error(await res.text());
-//   return res.json();
-// }
-
 const idOf = (p) => p.id ?? p.Id;
-const pathOf = (p) => (p.filePath ?? p.FilePath ?? "");
+const pathOf = (p) => p.filePath ?? p.FilePath ?? "";
 const tagsOf = (p) =>
     Array.isArray(p.tags) ? p.tags : Array.isArray(p.Tags) ? p.Tags : [];
 
 export default function Gallery() {
-    const [q, setQ] = useState("");
-    const [all, setAll] = useState([]);
+    const [inputTerm, setInputTerm] = useState("");
+    const [activeQuery, setActiveQuery] = useState("");
     const [page, setPage] = useState(1);
-    const [busy, setBusy] = useState(false);
-    const [err, setErr] = useState("");
+    const queryClient = useQueryClient();
 
-    const visible = useMemo(
-        () => all.slice(0, PAGE_SIZE * page),
-        [all, page]
-    );
+    const { data: all = [], isLoading, isFetching, error } = useQuery({
+        queryKey: ["photos", activeQuery],
+        queryFn: () => searchPhotos(activeQuery),
+    });
+
+    const deleteMutation = useMutation({
+        mutationFn: deletePhoto,
+        onMutate: async (photoId) => {
+            await queryClient.cancelQueries({ queryKey: ["photos", activeQuery] });
+            const previous = queryClient.getQueryData(["photos", activeQuery]);
+            queryClient.setQueryData(["photos", activeQuery], (old = []) =>
+                old.filter((p) => idOf(p) !== photoId)
+            );
+            return { previous };
+        },
+        onError: (err, _id, context) => {
+            if (context?.previous) {
+                queryClient.setQueryData(["photos", activeQuery], context.previous);
+            }
+            alert("Silme hatası: " + (err?.message || "bilinmeyen hata"));
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ["photos"] });
+        },
+    });
+
+    const visible = useMemo(() => all.slice(0, PAGE_SIZE * page), [all, page]);
     const hasMore = visible.length < all.length;
 
-    const load = async (term = "") => {
-        setBusy(true);
-        setErr("");
-        try {
-            const data = await apiSearch(term);
-            setAll(data);
-            setPage(1);
-        } catch (e) {
-            setErr(e?.message || "Bir hata oluştu");
-        } finally {
-            setBusy(false);
-        }
+    const applySearch = (term) => {
+        setInputTerm(term);
+        setActiveQuery(term.trim());
+        setPage(1);
     };
 
-    useEffect(() => {
-        load("");
-    }, []);
-    const handleDelete = async (photoId) => {
-        const ok = window.confirm("Bu fotoğrafı silmek istediğine emin misin?");
-        if (!ok) return;
-
-        // optimistic UI: önce listeden kaldır
-        const prev = all;
-        const next = prev.filter((p) => idOf(p) !== photoId);
-        setAll(next);
-
-        try {
-            await deletePhoto(photoId);
-            // başarılı: hiçbir şey yapmaya gerek yok
-        } catch (e) {
-            // hata: geri al
-            setAll(prev);
-            alert("Silme hatası: " + (e?.message || "bilinmeyen hata"));
-        }
+    const handleDelete = (photoId) => {
+        if (!window.confirm("Bu fotoğrafı silmek istediğine emin misin?")) return;
+        deleteMutation.mutate(photoId);
     };
+
     return (
         <section className="page">
-            {/* Üst bar */}
             <div className="topbar">
                 <div className="brand">
                     <div className="logo">PT</div>
@@ -76,31 +65,27 @@ export default function Gallery() {
 
                 <div className="searchbox">
                     <input
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && load(q)}
+                        value={inputTerm}
+                        onChange={(e) => setInputTerm(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && applySearch(inputTerm)}
                         placeholder="Etiket ara (cat, car, beach...)"
                     />
-                    <button onClick={() => load(q)} disabled={busy}>
-                        {busy ? "Aranıyor…" : "Ara"}
+                    <button onClick={() => applySearch(inputTerm)} disabled={isFetching}>
+                        {isFetching ? "Aranıyor…" : "Ara"}
                     </button>
                     <button
                         className="ghost"
-                        onClick={() => {
-                            setQ("");
-                            load("");
-                        }}
-                        disabled={busy}
+                        onClick={() => applySearch("")}
+                        disabled={isFetching && !activeQuery}
                     >
                         Temizle
                     </button>
                 </div>
             </div>
 
-            {err && <div className="alert error">Hata: {err}</div>}
-            {busy && <div className="alert">Yükleniyor…</div>}
+            {error && <div className="alert error">Hata: {error.message}</div>}
+            {isLoading && <div className="alert">Yükleniyor…</div>}
 
-            {/* Galeri */}
             <div className="gallery">
                 {visible.map((p) => {
                     const fp = pathOf(p);
@@ -116,7 +101,7 @@ export default function Gallery() {
                                     title="Sil"
                                     onClick={() => handleDelete(idOf(p))}
                                 >
-                                   ✕
+                                    ✕
                                 </button>
                             </div>
                             <div className="photo-info">
@@ -126,7 +111,16 @@ export default function Gallery() {
                                 <div className="tags">
                                     {tags.length ? (
                                         tags.map((t, i) => (
-                                            <span key={i} className="tag">
+                                            <span
+                                                key={i}
+                                                className="tag"
+                                                role="button"
+                                                tabIndex={0}
+                                                title={`"${t}" etiketiyle filtrele`}
+                                                style={{ cursor: "pointer" }}
+                                                onClick={() => applySearch(t)}
+                                                onKeyDown={(e) => e.key === "Enter" && applySearch(t)}
+                                            >
                                                 {t}
                                             </span>
                                         ))
@@ -139,13 +133,11 @@ export default function Gallery() {
                     );
                 })}
 
-                {/* İlk yüklemede boşsa basit iskeletler */}
-                {!busy && visible.length === 0 && (
+                {!isLoading && visible.length === 0 && (
                     <div className="empty">Gösterilecek görsel yok.</div>
                 )}
             </div>
 
-            {/* Daha Fazla */}
             {hasMore && (
                 <div className="more">
                     <button onClick={() => setPage((p) => p + 1)}>Daha Fazla Yükle</button>
