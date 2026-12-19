@@ -1,12 +1,9 @@
-﻿namespace PhotoTagger.Models
+namespace PhotoTagger.Models;
+
+public class PhotoTag
 {
-    public class PhotoTag
-    {
-        public int PhotoId { get; set; }
-        public photo Photo { get; set; }
-        public tag Tag { get; set; }
-        public int TagId { get; set; }
-
-
-    }
+    public int PhotoId { get; set; }
+    public Photo Photo { get; set; } = null!;
+    public int TagId { get; set; }
+    public Tag Tag { get; set; } = null!;
 }

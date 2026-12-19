@@ -36,7 +36,7 @@ public class PhotoService : IPhotoService
                 tagNames = (await _tagger.GetTagsAsync(readStream, ct)).ToList();
             }
 
-            var photoEntity = new photo
+            var photoEntity = new Photo
             {
                 FileName = safeName,
                 FilePath = publicPath,
@@ -46,7 +46,7 @@ public class PhotoService : IPhotoService
 
             var existingTags = tagNames.Count > 0
                 ? await _db.Tags.Where(t => tagNames.Contains(t.Name)).ToListAsync(ct)
-                : new List<tag>();
+                : new List<Tag>();
 
             var tagLookup = existingTags.ToDictionary(t => t.Name, StringComparer.OrdinalIgnoreCase);
 
@@ -54,7 +54,7 @@ public class PhotoService : IPhotoService
             {
                 if (!tagLookup.TryGetValue(name, out var tagEntity))
                 {
-                    tagEntity = new tag { Name = name };
+                    tagEntity = new Tag { Name = name };
                     _db.Tags.Add(tagEntity);
                     tagLookup[name] = tagEntity;
                 }
